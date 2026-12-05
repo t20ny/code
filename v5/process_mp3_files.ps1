@@ -151,7 +151,7 @@ foreach ($file in $mp3Files) {
     $trimmedSeconds = 0
     $outputFilePath = Join-Path $OutputDir "$baseName.mp3"
 
-    Write-Log "Inspecting: $($file.FullName)"
+    Write-Log "#-#----------------------------------------------------------`n $($file.FullName)"
     if ($file.Name -notmatch "_source.mp3"){ 
         Copy-Item ($file.FullName) -Destination "$dd\_source.mp3" -force # download for spectrum process
     }
@@ -262,11 +262,12 @@ foreach ($file in $mp3Files) {
         outputFile = $outputFilePath
         status = 'processed'
     }
+    Write-Log "M$mode trimmd $trimmedSeconds s with SLR $SLR"
+
 }
 
 $resultLogPath = Join-Path $OutputDir '_mp3Log.json'
 Save-Mp3Results -Path $resultLogPath -Records $script:ResultRecords
-Write-Log "M$mode trim $trimmedSeconds s with SLR $SLR"
 
 if ($debug) {
     Write-Log "Finished processing $($mp3Files.Count) MP3 file(s)."

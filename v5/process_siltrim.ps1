@@ -1,4 +1,4 @@
-<# trim and delete with silence marks                                          v3.1.2
+<# trim and delete with silence marks                                          v3.1.3
 -------------------------------------------------------------------------------------
 pre: mp3 input file together with a csv of silence marks. The rows show the time of silence with start end length of the silence.
 Post: output mp3 file trimmed of the loud sections.
@@ -495,16 +495,15 @@ function setFilter { # version 1.1
                 $trimSectionStart = $prevTime
             }
             $trimSectionEnd = $thisTime
-
-            $startValue = ([double]$prevTime).ToString('G17', [System.Globalization.CultureInfo]::InvariantCulture)
-            $endValue = ([double]$thisTime).ToString('G17', [System.Globalization.CultureInfo]::InvariantCulture)
-            $deleteRanges.Add("between(t,$startValue,$endValue)")
         }
         elseif ($null -ne $trimSectionStart) {
             $trimSections.Add([pscustomobject]@{
                     Start = [double]$trimSectionStart
                     End = [double]$trimSectionEnd
                 })
+            $startValue = ([double]$trimSectionStart).ToString('G17', [System.Globalization.CultureInfo]::InvariantCulture)
+            $endValue = ([double]$trimSectionEnd).ToString('G17', [System.Globalization.CultureInfo]::InvariantCulture)
+            $deleteRanges.Add("between(t,$startValue,$endValue)")
             $trimSectionStart = $null
             $trimSectionEnd = $null
         }
@@ -517,6 +516,9 @@ function setFilter { # version 1.1
                 Start = [double]$trimSectionStart
                 End = [double]$trimSectionEnd
             })
+            $startValue = ([double]$trimSectionStart).ToString('G17', [System.Globalization.CultureInfo]::InvariantCulture)
+            $endValue = ([double]$trimSectionEnd).ToString('G17', [System.Globalization.CultureInfo]::InvariantCulture)
+            $deleteRanges.Add("between(t,$startValue,$endValue)")
     }
 
     # Compare trim seconds with the RMS commercial score for each minute.

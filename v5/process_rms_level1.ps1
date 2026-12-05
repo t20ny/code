@@ -213,10 +213,10 @@ function analyzeRMS {
         }
         $totalFrames = ($minuteHistogram | Measure-Object -Property frames -Sum).Sum
         $totalCommercial = ($minuteHistogram | Measure-Object -Property commercial -Sum).Sum
-        $overallPercent = if ($totalFrames -gt 0) {
+        $overallPercent = if ($totalFrames -gt 10) {
             [math]::Round(100 * $totalCommercial / $totalFrames, 1)
         } else {
-            0
+            999
         }
         $commercialMinutes = @($minuteHistogram | Where-Object { $_.percent -ge 50 }).Count
         $speechMinutes = @($minuteHistogram | Where-Object { $_.percent -lt 50 }).Count
@@ -318,5 +318,5 @@ while ($attemps -ge 1) {
     catch {
         $error[0]
     }
-    if ($speechLvl -ge -30){exit}
+    if ($speechLvl -ge -10){exit}
 }

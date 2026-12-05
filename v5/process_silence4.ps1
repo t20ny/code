@@ -1,14 +1,14 @@
-<# silence                                            v1.0.6
+<# silence                                            v1.0.7
    silence detect and analyse the mp3 file
 #>
 param(
     [string]$InputDir="F:\av\audio\downloads",
-    [string]$InputFile="_source.mp3",
+    [string]$InputFile="_source.part01.mp3",
     [string]$logPath= 'logs',    
     [string]$OutputDir = 'F:\av\audio\done',
     [string]$OutputLog="_silence.log",
     [string]$OutputCsv = "_sil.csv",
-    $mode=8,
+    $mode=1,
     $debug=1
 )
 write-host $PSCommandPath -BackgroundColor cyan
@@ -61,68 +61,68 @@ switch ($modeKey) {
 switch ($resolvedMode) {
     1 {
         # Standard podcast cleanup: trims dead air without chopping normal speech pauses.
-        [double]$MinSilenceSeconds = 0.35
+        [double]$minDuration = 0.35 # seconds
         [string]$Threshold = '-35dB'
         $ModeName = 'podcast'
         $DURCON=15  # Duration constant for speech duration category
     }
     2 {
         # Slightly more sensitive to short speech gaps and quiet breaths.
-        [double]$MinSilenceSeconds = 0.25
+        [double]$minDuration = 0.25
         [string]$Threshold = '-30dB'
         $ModeName = 'speech'
         $DURCON=15
     }
     3 {
         # Low-noise / quiet-room setting: preserves only real silence, avoids cleaning too much.
-        [double]$MinSilenceSeconds = 0.50
+        [double]$minDuration = 0.50
         [string]$Threshold = '-40dB'
         $ModeName = 'quiet-room'
         $DURCON=15
     }
     4 {
         # More aggressive dead-air removal for sleeping or low-content segments.
-        [double]$MinSilenceSeconds = 1.00
+        [double]$minDuration = 1.00
         [string]$Threshold = '-45dB'
         $ModeName = 'sleep'
         $DURCON=15
     }
     5 {
         # Noisy environment setting: removes longer loud sections but keeps speech audible.
-        [double]$MinSilenceSeconds = 0.75
+        [double]$minDuration = 0.75
         [string]$Threshold = '-25dB'
         $ModeName = 'noisy'
         $DURCON=15
     }
     6 {
         # Very aggressive cleanup for stripping filler and long gaps.
-        [double]$MinSilenceSeconds = 0.12
+        [double]$minDuration = 0.12
         [string]$Threshold = '-20dB'
         $ModeName = 'aggressive'
         $DURCON=15
     }
     7 {
         # Very aggressive 
-        [double]$MinSilenceSeconds = 0.20
+        [double]$minDuration = 0.20
         [string]$Threshold = '-30dB'
         $ModeName = 'aggressive'
         $DURCON=15
     }
     8 {
         # Very aggressive 2
-        [double]$MinSilenceSeconds = 0.05
-        [string]$Threshold = '-50dB'
+        [double]$minDuration = 0.10
+        [string]$Threshold = '-30dB'
         $ModeName = 'aggressive'
         $DURCON=15
     }
     default {
-        [double]$MinSilenceSeconds = 0.35
+        [double]$minDuration = 0.35
         [string]$Threshold = '-35dB'
         $ModeName = 'podcast'
         $DURCON=15
     }
 }
-Write-Host "========= Silence mode $resolvedMode [$ModeName] threshold $Threshold, minimum silence $MinSilenceSeconds seconds" -ForegroundColor blue
+Write-Host "========= Silence mode $resolvedMode [$ModeName] threshold $Threshold, minimum silence $minDuration seconds" -ForegroundColor blue
 
 $ymd = (Get-Date).ToString('yyyyMMdd')
 $script:LogDirectory = Join-Path $InputDir 'logs'
@@ -142,14 +142,9 @@ function AnalyzeSilence {
     param([string]$fName, [string]$logName)
 
     $filterLogPath = ($logName -replace '\\', '/') -replace ':', '\:'
-    $filter = "silencedetect=noise=$Threshold`:d=$MinSilenceSeconds,ametadata=mode=print:file='$filterLogPath'"
-    $arguments = @(
-        '-hide_banner', 
-        '-nostats', 
-        '-i', $fName, 
-        '-af', $filter, 
-        '-f', 'null', '-'
-        )
+    $baseThresholdDb = [double]($Threshold -replace 'dB$', '')
+    $tries = 0
+    $detectedSilence = $false
     $previousPreference = $ErrorActionPreference
    if ($debug){
         write-host $InputDir -ForegroundColor Cyan
@@ -158,20 +153,26 @@ function AnalyzeSilence {
             Remove-Item $filterLogPath
         }
         if (-not(test-path $fName)){Write-Host "PATH ERROR $fName" -ForegroundColor red}
-        foreach($aa in $arguments){
-            Write-Host $aa -ForegroundColor Yellow
-        }
    }
 
-    #$ErrorActionPreference = 'Continue'
-    $result=$null
-    $tries=0
-    while (-not($result)){
+    while ($tries -lt 10 -and -not $detectedSilence) {
+        $tries++
+        $attemptThreshold = [Math]::Min(0, $baseThresholdDb + (($tries - 1) * 5))
+        $filter = "silencedetect=noise=$($attemptThreshold)dB`:d=$minDuration,ametadata=mode=print:file='$filterLogPath'"
+        $arguments = @('-hide_banner', '-nostats', '-i', $fName, '-af', $filter, '-f', 'null', '-')
+
+        if (Test-Path -LiteralPath $filterLogPath) {
+            Remove-Item -LiteralPath $filterLogPath -Force
+        }
+
+        if ($debug) {
+            Write-Host "Silence attempt $tries/10 using threshold $($attemptThreshold)dB d=$minDuration seconds" -ForegroundColor Yellow
+            foreach ($argument in $arguments) { Write-Host $argument -ForegroundColor Yellow }
+        }
+
         try {
-            $tries++
-            $result=(& ffmpeg @arguments 2>$null | Out-Null ) 
-          #  $result=(& ffmpeg @arguments ) 
-            }
+            & ffmpeg @arguments 2>$null | Out-Null
+        }
         finally {
             $ErrorActionPreference = $previousPreference
         }
@@ -184,16 +185,27 @@ function AnalyzeSilence {
             throw "Input file not found: $fName"
         }
       
-        if (-not(test-path $filterLogPath)){Write-Host "PATH ERROR $filterLogPath" -ForegroundColor red }
-        $result=get-content $filterLogPath -Tail 1
-        if ($result) {
-            write-host $result -ForegroundColor Green
+        if (-not (Test-Path -LiteralPath $fName -PathType Leaf)) {
+            throw "Input file not found: $fName"
+        }
+
+        $logLines = if (Test-Path -LiteralPath $filterLogPath) {
+            @(Get-Content -LiteralPath $filterLogPath)
         }
         else {
-            write-host "$tries no silence found" -ForegroundColor red
-            Start-Sleep -Seconds 3
-            if ($tries -gt 3){exit}
+            @()
         }
+        $detectedSilence = $logLines.Count -gt 0
+        if ($detectedSilence) {
+            if ($debug) { Write-Host $logLines[-1] -ForegroundColor Green }
+        }
+        else {
+            Write-Host "$tries/10: no silence found at $($attemptThreshold)dB with d=$minDuration seconds" -ForegroundColor Red
+        }
+    }
+
+    if (-not $detectedSilence) {
+        Write-Warning 'No silence detected after 10 threshold attempts.'
     }
 
      # process results from the analysis log and categorize silence segments
@@ -308,8 +320,16 @@ if($debug){
 try {
     AnalyzeSilence -Fname $InputFile -LogName $OutputLog
 
-    $LOUDPCT =[int]$script:DURCtt/[int]$script:TOTALLENGTH
-    if ($debug){Write-Host "loudSections detected $script:logName $LOUDPCT SLRatio"}
+    if ($script:TOTALLENGTH -gt 0) {
+        $LOUDPCT = [double]$script:DURCtt / [double]$script:TOTALLENGTH
+    }
+    else {
+        $LOUDPCT = 0.0
+        Write-Warning 'Silence analysis produced no valid duration; using an SLR of 0.'
+    }
+    if ($debug){"should expect a nominal SLR between 0.0005 and  0.0200"}
+    Write-Host "loud detected $LOUDPCT SLRatio"
+    
     return $LOUDPCT
 }
 catch {
