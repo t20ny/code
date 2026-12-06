@@ -1,4 +1,4 @@
-<# silence                                            v1.0.7
+<# silence                                            v1.0.8
    silence detect and analyse the mp3 file
 #>
 param(
