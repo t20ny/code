@@ -14,12 +14,11 @@ param(
 write-host $PSCommandPath -BackgroundColor cyan
 Set-Location $InputDir
 #& $silenceScript -dd $InputDir -logPath $silenceLog -InputFile $file.FullName -OutputLog "$baseName.sil.log"
-if ($OutputCsv -notmatch 'sil\.csv$') {
-    $OutputCsv = $OutputCsv -replace '\.csv$', '.sil.csv'
+if ($OutputCsv -notmatch "sil.csv"){
+    $OutputCsv =$OutputCsv -replace ".csv",".sil.csv"
 }
-if (-not [System.IO.Path]::IsPathRooted($OutputCsv)) {
-    $OutputCsv = Join-Path $OutputDir (Join-Path 'logs' $OutputCsv)
-}
+$baseName = [System.IO.Path]::GetFileNameWithoutExtension($OutputCsv)
+$OutputCsv="$OutputDir\logs\_sil.Csv"
 $script:DURCtt=0 # Duration constant category'sS total time in seconds
 $script:TOTALLENGTH=0
 
@@ -159,9 +158,16 @@ function AnalyzeSilence {
     while ($tries -lt 10 -and -not $detectedSilence) {
         $tries++
         $attemptThreshold = [Math]::Min(0, $baseThresholdDb + (($tries - 1) * 5))
-        $filter = "silencedetect=noise=$($attemptThreshold)dB`:d=$minDuration,ametadata=mode=print:file='$filterLogPath'"
-        $arguments = @('-hide_banner', '-nostats', '-i', $fName, '-af', $filter, '-f', 'null', '-')
+      # v107  
+      $filter = "silencedetect=noise=$($attemptThreshold)dB`:d=$minDuration,ametadata=mode=print:file='$filterLogPath'"     # v107
+    # $arguments = @('-hide_banner', '-nostats', '-i', $fName, '-af', $filter, '-f', 'null', '-')                         # v107 
+    #  map only the audio stream.
+      $arguments = @('-hide_banner', '-nostats', '-i', $src, '-map', '0:a:0', '-af', $filter, '-f', 'null', '-')
 
+      # v108
+       $filter = "silencedetect=noise=$($attemptThreshold)dB`:d=$minDuration"
+      # $arguments = @('-hide_banner', '-loglevel', 'info', '-nostats', '-i', $src, '-map', '0:a:0', '-af', $filter, '-f', 'null', '-')
+        
         if (Test-Path -LiteralPath $filterLogPath) {
             Remove-Item -LiteralPath $filterLogPath -Force
         }

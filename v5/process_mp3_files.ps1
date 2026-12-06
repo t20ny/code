@@ -40,7 +40,7 @@ function Write-Log {
     Add-Content -Path $targetLog -Value "[$stamp] $Message"
     write-host $Message -ForegroundColor DarkCyan
 }
-Write-Log "START ##-by-->  $scriptCaller" 
+Write-Log "#-#- START -#-by-->  $scriptCaller" 
 
 $script:ResultRecords = @()
 
