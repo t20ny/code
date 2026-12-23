@@ -867,7 +867,7 @@ function Invoke-SilTrimWorkflow {                           # MAIN WORKER
         $data = Get-SilenceFile -FilePath $silenceCsvPath
         $newData = interpolate $data
         $exportPath = Join-Path $logPath '_silnew.csv'
-        $newData | Export-Csv -Path $exportPath -NoTypeInformation
+        $newData | Export-Csv -Path $exportPath 
 
         $filter = setFilter $newData
         trimBlocks -FILTER $filter

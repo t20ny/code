@@ -175,7 +175,7 @@ function analyzeRMS {
         }
 
     # export to csv
-    $result | Export-Csv -LiteralPath $ExportFile -NoTypeInformation
+    $result | Export-Csv -LiteralPath $ExportFile 
     Copy-Item $ExportFile "$LogDir\_rms.csv" # copy for spectrum.xlsx visualisations
    #Write-Host "Exported=  $ExportFile"
     Write-Host "RMS csv =  $ExportFile" -ForegroundColor Blue

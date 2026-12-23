@@ -162,7 +162,7 @@ function AnalyzeSilence {
       $filter = "silencedetect=noise=$($attemptThreshold)dB`:d=$minDuration,ametadata=mode=print:file='$filterLogPath'"     # v107
     # $arguments = @('-hide_banner', '-nostats', '-i', $fName, '-af', $filter, '-f', 'null', '-')                         # v107 
     #  map only the audio stream.
-      $arguments = @('-hide_banner', '-nostats', '-i', $src, '-map', '0:a:0', '-af', $filter, '-f', 'null', '-')
+      $arguments = @('-hide_banner', '-nostats', '-i', $fName, '-map', '0:a:0', '-af', $filter, '-f', 'null', '-')
 
       # v108
        $filter = "silencedetect=noise=$($attemptThreshold)dB`:d=$minDuration"
@@ -309,7 +309,7 @@ function AnalyzeSilence {
     if ($linecount -gt 2){
         if ($debug) {$result | Format-Table -Property Frame, pts, pts_time, start, end, dura, cat -AutoSize}
         #$OutputCsv = $OutputCsv -replace '\.csv$', '.silence.csv'
-        $result | Export-Csv -LiteralPath $OutputCsv -NoTypeInformation
+        $result | Export-Csv -LiteralPath $OutputCsv 
         if($debug){Write-Host "=========  Silence output   $OutputCsv " }
     }
     else {

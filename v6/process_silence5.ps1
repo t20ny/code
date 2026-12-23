@@ -363,7 +363,7 @@ try {
         if ($csvDirectory) {
             $null = New-Item -ItemType Directory -Path $csvDirectory -Force
         }
-        $analysisResults | Export-Csv -LiteralPath $OutputCsv -NoTypeInformation
+        $analysisResults | Export-Csv -LiteralPath $OutputCsv 
         if ($debug) {
             Write-Host "========= Silence output $OutputCsv" -ForegroundColor Green
         }
